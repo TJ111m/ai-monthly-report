@@ -152,7 +152,7 @@ function Add-SectionBody($sec) {
 
 $title = if ($data.title) { [string]$data.title } else { $L.defaultTitle }
 Add-P $title @{ bold = $true; size = 22; center = $true; spaceAfter = 240 }
-Add-P ($L.author + [string]$data.author) @{ size = 12; center = $true }
+Add-P ($L.author + $(if ([string]::IsNullOrWhiteSpace([string]$data.author)) { (U '\u5f20\u4e09') } else { [string]$data.author })) @{ size = 12; center = $true }
 Add-P ($L.date + [string]$data.date) @{ size = 12; center = $true; spaceAfter = 240 }
 Add-P $L.toc @{ bold = $true; size = 14; center = $true }
 

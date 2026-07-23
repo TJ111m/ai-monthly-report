@@ -67,7 +67,7 @@
 ```json
 {
   "title": "工作月报",
-  "author": "梁嘉滨",
+  "author": "张三",
   "date": "2026.7",
   "themes": [
     {

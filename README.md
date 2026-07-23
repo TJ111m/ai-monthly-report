@@ -32,9 +32,9 @@ git clone https://github.com/TJ111m/ai-monthly-report.git ~/.cursor/skills/ai-mo
 新开 Agent 对话，例如：
 
 - 「用 ai-monthly-report 根据本月 Cursor 聊天记录生成月报」
-- 「按周报样例生成本月 AI 工作汇报，作者某某」
+- 「按周报样例生成本月 AI 工作汇报」
 
-Skill 会先**采集并聚类候选主题**，再 **ASK 你勾选**：
+Skill 会先 **ASK 封面姓名**（不答则默认「张三」），再采集并聚类候选主题，然后 **ASK 你勾选**：
 
 1. 大标题（主题章）
 2. 核心点（`2.1 / 2.2…`）

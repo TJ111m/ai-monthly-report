@@ -143,7 +143,7 @@ def build(outline_path: Path, out_path: Path) -> None:
         section.right_margin = Cm(2.5)
 
     title = data.get("title") or "工作月报"
-    author = data.get("author") or ""
+    author = data.get("author") or "张三"
     date = data.get("date") or ""
 
     add_para(doc, title, bold=True, size=22, center=True, space_after=18)

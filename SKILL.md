@@ -63,12 +63,20 @@ description: >-
 | 参数 | 默认 |
 |------|------|
 | `period` | 本月（也可本周 / 自定义起止） |
-| `author` | 梁嘉滨（或用户指定） |
+| `author` | **必须 ASK**；用户不答或跳过时用 `张三` |
 | `title` | 工作月报 / 工作周报 |
 | `output` | 当前工作区 `reports/` 下 |
 | `sources` | cursor + codex + claude（存在则采） |
 
-若用户已给周期与姓名，勿重复追问。此步**不替代** Step 3.5 选题确认。
+**姓名规则（强制）：**
+
+- 不要使用任何内置真实姓名作默认（含样例作者）
+- Step 1 必须询问：「报告封面姓名写谁？」
+- 用户明确给出姓名 → 用该姓名
+- 用户不答 / 说随便 / 跳过 → 写 `张三`
+- 仅当用户在同一条消息里已经写明姓名时，可跳过追问
+
+此步**不替代** Step 3.5 选题确认。
 
 ### Step 2 — Collect chat index
 
@@ -177,7 +185,7 @@ B 主题下：
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.cursor\skills\ai-monthly-report\scripts\build_report.ps1" `
   -Outline "$PWD\reports\report_outline.json" `
-  -OutFile "$PWD\reports\梁嘉滨-2026.7-月报.docx"
+  -OutFile "$PWD\reports\张三-2026.7-月报.docx"
 ```
 
 若已安装 Python，也可用 `python-docx` 版本（排版略更细）：
@@ -186,7 +194,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.cursor\skills\ai-mon
 pip install python-docx
 python "$env:USERPROFILE\.cursor\skills\ai-monthly-report\scripts\build_report.py" `
   --outline "$PWD\reports\report_outline.json" `
-  --out "$PWD\reports\梁嘉滨-2026.7-月报.docx"
+  --out "$PWD\reports\张三-2026.7-月报.docx"
 ```
 
 ### Step 8 — Self-check against sample
