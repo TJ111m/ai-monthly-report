@@ -10,12 +10,12 @@ Cursor Agent Skill：根据本月（或指定周期）的 **Cursor / Codex / Cla
 
 ```powershell
 # Windows
-git clone https://github.com/<YOUR_GITHUB_USER>/ai-monthly-report.git "$env:USERPROFILE\.cursor\skills\ai-monthly-report"
+git clone https://github.com/TJ111m/ai-monthly-report.git "$env:USERPROFILE\.cursor\skills\ai-monthly-report"
 ```
 
 ```bash
 # macOS / Linux
-git clone https://github.com/<YOUR_GITHUB_USER>/ai-monthly-report.git ~/.cursor/skills/ai-monthly-report
+git clone https://github.com/TJ111m/ai-monthly-report.git ~/.cursor/skills/ai-monthly-report
 ```
 
 或手动下载 ZIP，解压到：
