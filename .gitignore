@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+reports/
+**/_ai_chats/
+**/_screenshots/
+**/_dryrun*/
+*.tmp
+__pycache__/
+.venv/

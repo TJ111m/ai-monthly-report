@@ -1,0 +1,41 @@
+{
+  "title": "工作月报",
+  "author": "梁嘉滨",
+  "date": "2026.7",
+  "themes": [
+    {
+      "id": "1.1",
+      "title": "示例主题A",
+      "overview": "本月围绕示例主题开展工作。目标是把关键链路跑通，并沉淀可复现的排障路径。",
+      "bullets": [
+        "定位并解决示例故障的根因",
+        "完成关键验证命令闭环"
+      ],
+      "detail_chapter_title": "示例主题A详细内容",
+      "sections": [
+        {
+          "id": "2.1",
+          "title": "定位并解决示例服务不可用问题",
+          "goal": "要实现的功能：保证示例服务稳定可用，并具备可重复的健康检查。",
+          "approach": "思路与实现：先从现象确认故障形态，再核对资源与配置，最后用健康检查闭环验证。",
+          "commands": [
+            "docker compose -f docker-compose.yml ps",
+            "curl -s -o /dev/null -w '%{http_code}\\n' http://localhost:8080/health"
+          ],
+          "code": "",
+          "hardships": "遇到的困难与解决：曾出现连接被拒绝。结合容器状态判断为服务未就绪。通过修正配置并等待健康检查通过后解决。",
+          "result": "成果：服务恢复健康，健康检查可稳定通过。",
+          "images": [],
+          "sources": ["cursor:example-id"]
+        }
+      ],
+      "command_appendix": [
+        {
+          "name": "健康检查",
+          "command": "curl -s -o /dev/null -w '%{http_code}\\n' http://localhost:8080/health"
+        }
+      ],
+      "summary": "本月完成了示例主题的关键打通，形成可重复的排障与验证路径。"
+    }
+  ]
+}
