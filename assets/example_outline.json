@@ -1,41 +1,131 @@
 {
-  "title": "工作月报",
+  "title": "工作周报",
   "author": "张三",
-  "date": "2026.7",
+  "date": "2026.1.1",
   "themes": [
     {
       "id": "1.1",
-      "title": "示例主题A",
-      "overview": "本月围绕示例主题开展工作。目标是把关键链路跑通，并沉淀可复现的排障路径。",
+      "title": "本地知识服务联调",
+      "overview": "本周围绕本地知识服务的可用性保障开展工作。目标是把示例文档稳定解析入库，完成检索增强问答闭环，并为后续在统一对话界面使用本地模型与知识库能力打通路径。整体以容器编排为核心，重点解决检索组件异常退出导致的全链路不可用问题，同时完成鉴权连通、模型准备与解析异常治理，最终实现知识库解析与问答稳定可用。",
       "bullets": [
-        "定位并解决示例故障的根因",
-        "完成关键验证命令闭环"
+        "统一容器编排结构并规范启动与停机方式",
+        "定位并解决检索组件反复退出与端口不可用问题",
+        "完成鉴权连通与依赖健康检查闭环",
+        "准备本地推理与向量模型并完成服务可达性验证",
+        "处理文档解析阶段的嵌入对象异常并确保知识库可用",
+        "梳理对话界面接入方案并修复接口路径配置错误"
       ],
-      "detail_chapter_title": "示例主题A详细内容",
+      "detail_chapter_title": "本地知识服务联调详细内容",
       "sections": [
         {
           "id": "2.1",
-          "title": "定位并解决示例服务不可用问题",
-          "goal": "要实现的功能：保证示例服务稳定可用，并具备可重复的健康检查。",
-          "approach": "思路与实现：先从现象确认故障形态，再核对资源与配置，最后用健康检查闭环验证。",
+          "title": "知识服务编排稳定化与一键启停",
+          "goal": "要实现的功能：需要让相关服务能够一键启动与停止，并保证每次变更配置后能稳定生效。目标是减少因为工作目录不同或编排文件加载不一致导致的运行偏差。",
+          "approach": "思路与实现：本次部署的编排采用主文件引用基础文件的方式组织。主文件负责业务服务与本地覆盖挂载，基础文件负责基础组件与网络卷配置。为避免在错误目录执行导致找不到配置文件，统一使用显式指定文件的方式执行。",
           "commands": [
-            "docker compose -f docker-compose.yml ps",
-            "curl -s -o /dev/null -w '%{http_code}\\n' http://localhost:8080/health"
+            "cd ~/projects/knowledge-stack/docker",
+            "docker compose -f docker-compose.yml up -d",
+            "docker compose -f docker-compose.yml down",
+            "docker compose -f docker-compose.yml ps"
           ],
           "code": "",
-          "hardships": "遇到的困难与解决：曾出现连接被拒绝。结合容器状态判断为服务未就绪。通过修正配置并等待健康检查通过后解决。",
-          "result": "成果：服务恢复健康，健康检查可稳定通过。",
-          "images": [],
-          "sources": ["cursor:example-id"]
+          "hardships": "遇到的困难与解决：执行 docker compose down 时出现 no configuration file provided，原因是当前目录不包含编排文件。通过统一进入项目 docker 目录或使用 -f 指定配置文件解决。在修改基础文件时出现 validating additional properties not allowed，原因是顶层结构不符合规范，常见诱因是缩进错误或缺失 services 顶层键。通过恢复标准结构与缩进，验证 docker compose config 通过后再执行启动。",
+          "result": "成果：编排方式稳定下来。启动停机命令统一。配置变更可验证，避免了环境不一致导致的排障干扰。",
+          "images": []
+        },
+        {
+          "id": "2.2",
+          "title": "定位并解决检索组件反复退出与端口不可用问题",
+          "goal": "要实现的功能：知识服务依赖检索组件作为文档存储与检索后端。检索组件需要稳定运行并对业务容器内可访问，否则启动阶段会因依赖不健康导致 Web 服务不可用。",
+          "approach": "思路与实现：先从现象入手确认故障形态。出现过以下典型现象：检索容器持续重启，curl 访问端口连接被拒绝或连接被重置。日志中明确出现 exited unexpectedly with exit code 137。容器检查项显示 OOMKilled 为 true。随后从资源侧验证限制来源，发现容器引擎可用总内存受限，检索进程在启动过程中容易被 OOM 直接杀死。",
+          "commands": [
+            "docker info | grep -i \"Total Memory\"",
+            "docker inspect -f 'oom={{.State.OOMKilled}} exit={{.State.ExitCode}}' demo-search-1"
+          ],
+          "code": "services:\n  search01:\n    environment:\n      - SEARCH_JAVA_OPTS=-Xms2g -Xmx2g\n    mem_limit: 6g",
+          "hardships": "遇到的困难与解决：问题的核心矛盾是检索组件的堆内存与进程总内存使用高于容器引擎可用内存。即使设置了较大的 mem_limit，引擎整体内存不够时依然会触发 OOM。解决策略是先以现有内存上限为约束，降低堆内存并控制进程总内存，让服务先稳定跑起来，再根据环境能力逐步调大。",
+          "result": "成果：检索组件从高频重启恢复为健康运行状态。健康检查可稳定通过。知识服务启动阶段不再因检索组件不可达而失败。",
+          "images": []
+        },
+        {
+          "id": "2.3",
+          "title": "完成鉴权连通与依赖健康检查闭环",
+          "goal": "要实现的功能：需要确保容器内访问与主机侧映射访问两条链路都可用，便于验证与排障。",
+          "approach": "思路与实现：本环境启用了安全机制，未提供凭据时返回 401 属于正常行为。先在容器内验证联通性，再在主机侧验证端口映射与鉴权。",
+          "commands": [
+            "docker exec -it demo-app-1 sh -lc \"curl -s -o /dev/null -w '%{http_code}\\n' http://search01:9200\"",
+            "curl -u demo_user:*** http://localhost:9200/"
+          ],
+          "code": "",
+          "hardships": "遇到的困难与解决：曾出现 curl 连接被重置。结合当时编排状态显示检索组件处于 restarting 或 health starting，判断为服务还未稳定或正在被 OOM 杀死后重启。通过先解决 OOM 根因，再在容器健康后进行端口验证解决。",
+          "result": "成果：服务可达性与鉴权方式明确。依赖健康检查形成闭环，排障路径可重复执行。",
+          "images": []
+        },
+        {
+          "id": "2.4",
+          "title": "梳理对话界面接入方案并修复接口路径配置错误",
+          "goal": "要实现的功能：希望在统一对话界面中使用本地模型进行对话，并进一步接入本地知识库能力。需要先把模型侧调用跑通，再规划知识库接入路径。",
+          "approach": "思路与实现：将提供方选择为本地推理服务，Base URL 配置为宿主可达地址且不附带错误的兼容路径前缀。完成配置后进行连接测试，确保不再出现 404 page not found。",
+          "commands": [
+            "curl -s http://host.docker.internal:11434/api/tags"
+          ],
+          "code": "",
+          "hardships": "遇到的困难与解决：出现 connection error 并提示 404 page not found。通过对比接口路径与服务实际行为，确认是 Base URL 路径选择错误导致。改为原生入口后解决。",
+          "result": "成果：本地模型接入问题定位完成。模型配置方式明确。知识库接入路径形成方案，具备后续落地条件。",
+          "images": []
         }
       ],
       "command_appendix": [
         {
-          "name": "健康检查",
-          "command": "curl -s -o /dev/null -w '%{http_code}\\n' http://localhost:8080/health"
+          "name": "检索组件对外验证",
+          "command": "curl -u demo_user:*** http://localhost:9200/"
+        },
+        {
+          "name": "编排启停统一入口",
+          "command": "docker compose -f docker-compose.yml up -d\ndocker compose -f docker-compose.yml down\ndocker compose -f docker-compose.yml ps\ndocker compose -f docker-compose.yml config"
         }
       ],
-      "summary": "本月完成了示例主题的关键打通，形成可重复的排障与验证路径。"
+      "summary": "本周完成了从基础组件稳定性到应用层问答闭环的关键打通。检索组件的 OOM 与端口不可用问题被定位并解决，鉴权访问与健康检查形成闭环。知识库解析与问答恢复稳定。对话界面侧完成了本地模型接入的配置纠错，为下一步使用知识库能力做好准备。"
+    },
+    {
+      "id": "1.2",
+      "title": "示例数据解析与成图",
+      "overview": "本周围绕示例数据解析与成图两条主线推进工作。一方面完成了独立解析脚本，补齐了表结构解析与关键维度统计。另一方面改造绘图入口，解决编译与拓扑校验问题，并针对布局在边数量过大时出现的退化现象，落地了简化建模方案，最终得到可用视图。",
+      "bullets": [
+        "完成独立解析脚本并输出全表预览",
+        "新增维度统计能力，覆盖规模指标与标识去重",
+        "将绘图入口切换为新构网路径，完成 Demo 改造",
+        "处理编译报错，明确旧构网类保留策略",
+        "定位构网校验异常与绘图空白问题",
+        "针对边过多导致的布局退化，落地简化构网"
+      ],
+      "detail_chapter_title": "示例数据解析与成图详细内容",
+      "sections": [
+        {
+          "id": "3.1",
+          "title": "独立解析脚本建设",
+          "goal": "要实现的功能：建立一套不依赖现有工程环境的解析工具，用于快速定位数据问题与统计规模。文件内部以类似标签的结构组织表段，脚本需要兼容字段分隔与编码差异。",
+          "approach": "思路与实现：先将文件按字节读入，做一次轻量预处理，保证后续解析规则一致。随后扫描每个表段的开始标签与结束标签，抽取表名与属性串，并将数据行整理成纯文本缓冲区交给表格库读取。",
+          "commands": [],
+          "code": "def parse_line(line: str) -> list[str]:\n    line = line.strip()\n    pattern = r\"'([^']*)'|([^' \\t]+)\"\n    elements = []\n    for match in re.finditer(pattern, line):\n        if match.group(1) is not None:\n            elements.append(match.group(1).strip())\n        elif match.group(2) is not None:\n            elements.append(match.group(2).strip())\n    return elements",
+          "hardships": "遇到的困难与解决：部分文件字段既可能用空格分隔，也可能出现带空格的引号字段。通过统一解析规则与容错读取参数解决，避免误伤真实数据。",
+          "result": "成果：脚本可以稳定解析示例表并按需预览数据，同时支持导出 CSV 或 JSON，为后续构网与绘图提供了可靠的数据核验入口。",
+          "images": []
+        },
+        {
+          "id": "3.2",
+          "title": "构网校验异常定位与布局简化落地",
+          "goal": "要实现的功能：解决构网过程中的拓扑校验异常，并针对边数量过大导致的布局退化做结构性改造，输出可读图形。",
+          "approach": "思路与实现：强制使用稳定拓扑类型建模，并增加拓扑类型检查以尽早暴露漂移。对布局退化引入简化表达：先选中心节点，再识别出线，限制出线条数，超出部分合并展示。",
+          "commands": [],
+          "code": "vl = sub.newVoltageLevel()\n    .setId(vlId)\n    .setTopologyKind(TopologyKind.BUS_BREAKER)\n    .add();\nif (vl.getTopologyKind() != TopologyKind.BUS_BREAKER) {\n    throw new IllegalStateException(\"unexpected topology: \" + vl.getId());\n}",
+          "hardships": "遇到的困难与解决：异常信息提示设备连接冲突，通常来自拓扑类型混用或内部节点映射重复占用。全量边集还会形成高边数网络，布局算法不断外扩导致可读性极差。这不是数据错误，而是建模粒度与布局能力不匹配。",
+          "result": "成果：构网稳定性明显提升，输出图从不可读变为可用，同时保留关键设备信息，便于核验。",
+          "images": []
+        }
+      ],
+      "command_appendix": [],
+      "summary": "本周完成了示例数据解析与成图能力的完善。解析侧实现了稳定的表段解析与导出能力。绘图侧完成了新构网路径改造，解决了编译与拓扑校验问题，并针对大规模边集下的布局退化实现了简化建模，输出图形从不可读变为可用。"
     }
   ]
 }

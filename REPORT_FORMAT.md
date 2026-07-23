@@ -1,15 +1,21 @@
-# 报告结构（对标梁嘉滨 2.9 周报）
+# 报告结构（对标脱敏样例周报）
 
 ## 选题门禁
 
 大标题（主题章）与核心点（`x.y` 详述小节）**必须先经用户勾选确认**，再写入本文档骨架。  
 未确认的候选不得进入 `themes` / `sections`。结构配件（概述、命令节选、总结、截图、下周计划）同样以用户勾选为准。
 
+样例文件（已脱敏，无真实人名与业务细节）：
+
+- `assets/reference-sample.docx`
+- `assets/reference-sample-text.txt`
+- `assets/example_outline.json`
+
 ## 文档骨架
 
 ```
 工作周报 | 工作月报
-姓名：{author}
+姓名：{author}   # ASK 用户；不答则张三
 日期：{YYYY.M.D 或 YYYY.M}
 
 目  录
@@ -72,16 +78,16 @@
   "themes": [
     {
       "id": "1.1",
-      "title": "本地知识库搭建",
+      "title": "本地知识服务联调",
       "overview": "本月围绕…",
       "bullets": [
-        "统一 Docker Compose 编排结构并规范启动与停机方式"
+        "统一容器编排结构并规范启动与停机方式"
       ],
-      "detail_chapter_title": "本地知识库搭建详细内容",
+      "detail_chapter_title": "本地知识服务联调详细内容",
       "sections": [
         {
           "id": "2.1",
-          "title": "RAGFlow 简历知识库构建与 Open WebUI 接入排障",
+          "title": "定位并解决检索组件反复退出问题",
           "goal": "要实现的功能：…",
           "approach": "思路与实现：…",
           "commands": ["docker compose -f docker-compose.yml up -d"],
@@ -91,15 +97,15 @@
           "result": "成果：…",
           "images": [
             {
-              "path": "reports/_screenshots/ragflow-ok.png",
+              "path": "reports/_screenshots/demo-ok.png",
               "caption": "效果如图所示。"
             }
           ],
-          "sources": ["cursor:bf37a891-…", "codex:session-…"]
+          "sources": ["cursor:example-id"]
         }
       ],
       "command_appendix": [
-        {"name": "Elasticsearch 对外验证", "command": "curl -u …"}
+        {"name": "健康检查", "command": "curl -u demo_user:*** http://localhost:9200/"}
       ],
       "summary": "本月完成了…"
     }

@@ -1,284 +1,114 @@
    1| 工作周报
-   2| 姓名
-   3| ：
-   4| 梁嘉滨
-   5| 日期
-   6| ：
-   7| 2026.2.9
-   8| 目  录
-   9| 1 工作概述2
-  10| 1.1 本地知识库搭建2
-  11| 1.2  通过EFile自动绘图2
-  12| 2本地知识库搭建详细内容2
-  13| 2.1  RAGFlow 简历知识库构建与 Open WebUI 接入排障2
-  14| 2.2 定位并解决 Elasticsearch 反复退出 137 与端口不可用问题3
-  15| 2.3 完成 Elasticsearch 鉴权连通与 RAGFlow 依赖健康检查闭环5
-  16| 2.4 准备本地 Ollama 模型与向量模型并完成服务可达性验证6
-  17| 2.5 处理文档解析阶段的嵌入对象异常并确保简历知识库可用6
-  18| 2.6 梳理 Open WebUI 接入方案并修复 Ollama 404 的配置错误7
-  19| 2.7 关键配置与命令节选8
-  20| 2.8 总结9
-  21| 3 读取EFile自动成图9
-  22| 3.1 EFile 独立解析脚本建设9
-  23| 3.2 EFile 关键维度统计与规模诊断11
-  24| 3.3 开关名称特征统计与线路类设备识别11
-  25| 3.4 绘图入口改造与馈线构网类引入13
-  26| 3.5 Java 编译报错处理与旧构网类保留策略14
-  27| 3.6 构网校验异常定位与馈线稳定化14
-  28| 3.7 布局退化问题处理与馈线图简化建模落地15
-  29| 工作周报
-  30| 1 工作概述
-  31| 1.1 本地知识库搭建
-  32| 本周围绕本地简历知识库的落地与可用性保障开展工作。目标是把简历文档稳定解析入库，完成检索增强问答的闭环，并为后续在 Open WebUI 侧统一使用本地大模型与知识库能力打通路径。整体工作以 Docker Compose 编排为核心，重点解决 Elasticsearch 反复异常退出导致的全链路不可用问题，同时完成鉴权连通、模型准备与解析异常的治理，最终实现知识库解析与问答稳定可用。
-  33| 统一 Docker Compose 编排结构并规范启动与停机方式
-  34| 定位并解决 Elasticsearch 反复退出 137 与端口不可用问题
-  35| 完成 Elasticsearch 鉴权连通与 RAGFlow 依赖健康检查闭环
-  36| 准备本地 Ollama 模型与向量模型并完成服务可达性验证
-  37| 处理文档解析阶段的嵌入对象异常并确保简历知识库可用
-  38| 梳理 Open WebUI 接入方案并修复 Ollama 404 的配置错误
-  39| 1.2  通过EFile自动绘图
-  40| 本周围绕 EFile 数据解析与馈线图绘制两条主线推进工作。一方面完成了 EFile 的独立解析脚本，补齐了表结构解析与关键维度统计，并新增了针对开关名称中塔杆及编号特征的识别统计能力。另一方面基于 powsybl 的 IIDM 与 SLD 绘图链路，从单线图构网切换到馈线图构网，解决了 Java 类拆分与编译问题，定位并处理了构网阶段的拓扑校验异常，同时针对 SLD 布局在边数量过大时出现的套娃退化现象，落地了按 BV 选母线节点并输出少量出线的简化建模方案，最终得到可用的馈线视图。
-  41| 本周具体实现内容如下：
-  42| 完成 EFile 独立解析脚本并输出全表预览
-  43| 新增维度统计能力，覆盖站端与馈线规模，BV 去重，开关数量
-  44| 新增 dms_def_qs 与 dms_def_cb 的名称特征统计，识别塔杆与编号类开关
-  45| 将绘图入口从单线图构网切换为馈线图构网，完成 Demo 改造
-  46| 处理 Java 公共类文件名约束导致的编译报错，明确旧构网类保留策略
-  47| 定位构网校验异常与绘图空白问题，稳定 BUS_BREAKER 建模链路
-  48| 针对线段过多导致的布局退化，落地按 BV 选母线节点并自动生成少量出线的简化构网
-  49| 2本地知识库搭建详细内容
-  50| 2.1  RAGFlow 简历知识库构建与 Open WebUI 接入排障
-  51| 要实现的功能:需要让 RAGFlow 相关服务能够一键启动与停止，并保证每次变更配置后能稳定生效。目标是减少因为工作目录不同或 Compose 文件加载不一致导致的运行偏差。
-  52| 思路与实现:本次部署的 Compose 采用主文件引用基础文件的方式组织。主文件负责业务服务与本地覆盖挂载，基础文件负责基础组件与网络卷配置。为避免在错误目录执行导致 Compose 找不到配置文件，统一使用显式指定文件的方式执行。
-  53| 关键命令采用以下形式执行，确保执行环境一致。
-  54| cd ~/桌面/ragflow/docker
-  55| docker compose -f docker-compose.yml up -d
-  56| docker compose -f docker-compose.yml down
-  57| docker compose -f docker-compose.yml ps
-  58| 遇到的困难与解决:执行 docker compose down 时出现 no configuration file provided 的原因是当前目录不包含 Compose 文件。通过统一进入 ragflow/docker 目录或使用 -f 指定配置文件解决。在修改基础文件时出现 validating additional properties not allowed 的原因是基础文件的顶层结构不符合 Compose 规范，常见诱因是缩进错误或缺失 services 顶层键。通过恢复标准 Compose 结构与缩进，并把服务定义放回 services 之下，验证 docker compose config 通过后再执行启动。
-  59| 用于自检的命令如下。
-  60| docker compose -f docker-compose.yml config
-  61| 成果:Compose 编排方式稳定下来。启动停机命令统一。配置变更可验证，避免了环境不一致导致的排障干扰。
-  62| 2.2 定位并解决 Elasticsearch 反复退出 137 与端口不可用问题
-  63| 要实现的功能:RAGFlow 依赖 Elasticsearch 作为文档存储与检索组件。Elasticsearch 需要稳定运行并对 RAGFlow 容器内可访问，否则 RAGFlow 会在启动阶段直接报 Elasticsearch unhealthy 并导致 Web 服务不可用。
-  64| 思路与实现:先从现象入手确认故障形态。出现过以下典型现象：Elasticsearch 容器持续重启，curl 访问端口连接被拒绝或连接被重置。日志中明确出现 exited unexpectedly with exit code 137。容器检查项显示 OOMKilled 为 true。
-  65| 随后从资源侧验证限制来源。通过 docker info 发现 Docker 引擎可用总内存只有 7.638GiB，这意味着即使主机物理内存较大，Docker 运行环境仍被限制在较小内存配额内，Elasticsearch 在启动过程中容易被 OOM 直接杀死。
-  66| 关键自检命令如下。
-  67| docker info | grep -i "Total Memory"
-  68| docker inspect -f 'oom={{.State.OOMKilled}} exit={{.State.ExitCode}} mem={{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}}' docker-es01-1
-  69| docker inspect -f 'status={{.State.Status}} restarting={{.State.Restarting}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{end}}' docker-es01-1
-  70| 遇到的困难与解决:问题的核心矛盾是 Elasticsearch 的 JVM 堆与进程总内存使用高于 Docker 引擎可用内存。即使在 Compose 中设置了较大的 mem_limit，Docker 引擎整体内存不够时依然会触发 OOM。解决策略是先以现有 Docker 内存上限为约束，降低 Elasticsearch 堆内存并控制进程总内存，同时让服务能先稳定跑起来，再根据环境能力逐步调大。
-  71| 建议采用更稳妥的堆配置。堆设置过大时会直接触发 OOM，并且会拖慢启动。以下为推荐的关键配置片段，适配 Docker 总内存约 8GiB 的环境。
-  72| services:
-  73|   es01:
-  74|     image: elasticsearch:${STACK_VERSION}
-  75|     environment:
-  76|       - node.name=es01
-  77|       - discovery.type=single-node
-  78|       - xpack.security.enabled=true
-  79|       - xpack.security.http.ssl.enabled=false
-  80|       - xpack.security.transport.ssl.enabled=false
-  81|       - ES_JAVA_OPTS=-Xms2g -Xmx2g
-  82|     mem_limit: 6g
-  83|     ulimits:
-  84|       nofile:
-  85|         soft: 65536
-  86|         hard: 65536
-  87| 同时清理重复配置项，避免误读。比如 transport ssl enabled 重复声明需要删除多余行。Elasticsearch 启动稳定后，再结合 Docker 引擎实际可分配内存，逐步调整堆大小与 mem_limit。
-  88| 成果:Elasticsearch 从高频重启恢复为健康运行状态。容器重启次数下降。健康检查可稳定通过。RAGFlow 启动阶段不再因 Elasticsearch 不可达而失败。
-  89| 2.3 完成 Elasticsearch 鉴权连通与 RAGFlow 依赖健康检查闭环
-  90| 要实现的功能:需要确保两条访问链路都可用。第一条是 RAGFlow 容器内访问 es01 服务名与 9200 端口。第二条是主机侧通过映射端口访问 Elasticsearch，便于验证与排障。
-  91| 思路与实现:本环境启用了 Elasticsearch 安全机制，未提供凭据时返回 401 属于正常行为。先在容器内验证联通性，再在主机侧验证端口映射与鉴权。
-  92| 容器内验证命令如下，返回 401 说明网络可达。
-  93| docker exec -it docker-ragflow-cpu-1 sh -lc "curl -s -o /dev/null -w '%{http_code}\n' http://es01:9200"
-  94| 主机侧使用端口映射进行验证。当前端口映射为 1200 映射到容器 9200。使用 .env 中的 ELASTIC_PASSWORD 作为 elastic 用户密码进行 Basic Auth。
-  95| grep -n '^ELASTIC_PASSWORD' .env
-  96| curl -u elastic:infini_rag_flow http://localhost:1200/
-  97| 该命令返回集群信息 JSON，说明鉴权通过，端口映射与服务可用。
-  98| 遇到的困难与解决:曾出现 curl 连接被重置的情况。结合当时 docker compose ps 显示 Elasticsearch 处于 restarting 或 health starting 状态，判断为服务还未稳定或正在被 OOM 杀死后重启。通过先解决 OOM 根因，再在容器健康后进行端口验证解决。
-  99| 成果:Elasticsearch 的服务可达性与鉴权方式明确。RAGFlow 的依赖健康检查形成闭环，排障路径可重复执行。
- 100| 2.4 准备本地 Ollama 模型与向量模型并完成服务可达性验证
- 101| 要实现的功能：需要在本地具备稳定的推理与向量化能力，为后续在 Open WebUI 使用本地大模型和向量模型打基础。目标是完成模型拉取、服务可达性验证，并确认容器环境能正确访问宿主服务。
- 102| 思路与实现：使用 Ollama 作为本地模型运行时。拉取向量模型 bge-m3，用于向量化。后续可拉取对话模型作为聊天模型。
- 103| 在容器访问宿主 Ollama 时，采用 host.docker.internal:11434 作为 Base URL，确保容器内可以访问宿主服务。
- 104| 遇到的困难与解决：在 Open WebUI 中把 Ollama 的 Base URL 配置为带 /v1 的路径会出现 404。原因是 Ollama 原生接口不是 OpenAI 兼容的 /v1 路径。需要在 Open WebUI 里选择 Ollama 作为提供方，并把 Base URL 配置为 http://host.docker.internal:11434。
- 105| 成果
- 106| 本地向量模型拉取完成。Ollama 服务访问路径明确。为 Open WebUI 集成奠定基础。
- 107| 2.5 处理文档解析阶段的嵌入对象异常并确保简历知识库可用
- 108| 要实现的功能：将文档导入 RAGFlow 进行解析分块与向量化，并保证最终可以在知识库中正常检索与问答。
- 109| 思路与实现：解析阶段出现大量 oleObject bin 文件不支持的日志，提示当前仅支持 pdf xlsx doc docx txt。该现象通常来自 Office 文档中包含嵌入对象或附件，解析器会把这些嵌入对象抽取成二进制文件再尝试处理，从而触发不支持类型的提示。核心判断点是主文档内容是否仍然被成功解析并入库。
- 110| 本次处理策略是先保证主文档文本内容入库成功，再对嵌入对象做降噪处理。落地做法是将简历源文件清理嵌入对象，或导出为结构更干净的 PDF 后重新上传，减少解析器抽取附件的概率。解析成功后再进行问答回归验证。
- 111| 遇到的困难与解决：日志噪声较多，容易误判为整体失败。通过在 UI 侧验证解析状态与实际问答结果，确认主文档链路正常。对嵌入对象导致的失败记录不作为阻断条件。对确实影响解析的文件采用重新导出方式解决。
- 112| 成果：简历文件解析与问答恢复正常。知识库可稳定使用，检索与回答结果符合预期。
- 113| 2.6 梳理 Open WebUI 接入方案并修复 Ollama 404 的配置错误
- 114| 要实现的功能：希望在 Open WebUI 中使用本地模型进行对话，并进一步接入本地简历知识库能力。需要先把模型侧调用跑通，再规划知识库接入路径。
- 115| 思路与实现：本周先完成模型调用链路的纠错与验证。Open WebUI 的模型配置中将提供方选择为 Ollama，并将 Base URL 配置为宿主端口，不附带 /v1。对话模型填写 qwen2.5:7b，向量模型填写 bge-m3。API Key 留空即可。完成配置后进行连接测试，确保不再出现 404 page not found。
- 116| 对于知识库的接入，形成两条可选路线。第一条是在 Open WebUI 内直接建立知识库并上传简历文件，使用 bge-m3 向量化。该路线实现成本最低。第二条是复用 RAGFlow 已经构建的知识库，通过 RAGFlow 的对话或检索接口进行集成。该路线需要明确 RAGFlow 对外接口形态，再在 Open WebUI 中以工具调用或兼容接口方式对接，效果如图所示。
- 117| 遇到的困难与解决：出现 LiteLLM connection error 并提示 404 page not found。通过对比接口路径与服务实际行为，确认是 Base URL 路径选择错误导致。改为 Ollama 原生入口后解决。
- 118| 成果：Open WebUI 的 Ollama 接入问题定位完成。模型配置方式明确。知识库接入路径形成方案，具备后续落地条件。
- 119| 2.7 关键配置与命令节选
- 120| Elasticsearch 对外验证
- 121| curl -u elastic:infini_rag_flow http://localhost:1200/
- 122| RAGFlow 容器内对 Elasticsearch 可达性验证
- 123| docker exec -it docker-ragflow-cpu-1 sh -lc "curl -s -o /dev/null -w '%{http_code}\n' http://es01:9200"
- 124| Compose 启停统一入口
- 125| docker compose -f docker-compose.yml up -d
- 126| docker compose -f docker-compose.yml down
- 127| docker compose -f docker-compose.yml ps
- 128| docker compose -f docker-compose.yml config
- 129| 2.8 总结
- 130| 本周完成了从基础组件稳定性到应用层问答闭环的关键打通。Elasticsearch 的 OOM 与端口不可用问题被定位并解决，Docker 可用内存与堆配置关系被厘清，鉴权访问与健康检查形成闭环。简历知识库解析与问答恢复稳定，解析过程中嵌入对象导致的噪声日志得到正确处置。Open WebUI 侧完成了 Ollama 接入的配置纠错，为下一步在 Open WebUI 中使用知识库能力做好准备。
- 131| 如果你希望这份报告再更像内部周报一些，我可以按你们团队惯用格式补上本周风险点与下周计划，并把 Open WebUI 复用 RAGFlow 知识库的落地步骤写成可执行的实施方案。
- 132| 3 读取EFile自动成图
- 133| 3.1 EFile 独立解析脚本建设
- 134| 本项工作目标是建立一套不依赖现有工程环境的 EFile 解析工具，用于快速定位数据问题与统计规模。EFile 文件内部以类似标签的结构组织表段，每段包含属性区，表头区与数据行区。数据行在很多文件中以井号开头，同时字段既可能用空格分隔，也可能出现带空格的引号字段。脚本需要兼容这些变化，还要在 gb18030 编码下稳定工作。
- 135| 实现思路是先将文件按字节读入，做一次轻量预处理，将双引号统一替换成单引号，保证后续解析规则一致。随后扫描每个表段的开始标签与结束标签，抽取表名与属性串，再在表体中提取表头与注释行，并将数据行整理成纯文本缓冲区交给 pandas 读取。数据行处理只去掉行首井号，不对正文做全局替换，避免误伤真实数据。
- 136| 关键代码如下，展示了表头字段解析与表段解析流程。
- 137| def parse_line(line: str) -> List[str]:
- 138|     line = line.strip()
- 139|     pattern = r"'([^']*)'|([^' \t]+)"
- 140|     elements = []
- 141|     for match in re.finditer(pattern, line):
- 142|         if match.group(1) is not None:
- 143|             elements.append(match.group(1).strip())
- 144|         elif match.group(2) is not None:
- 145|             elements.append(match.group(2).strip())
- 146|     return elements
- 147| m_header = re.search(r"^\s*@\s*(.*)$", body, flags=re.MULTILINE)
- 148| if m_header:
- 149|     header_line = m_header.group(1)
- 150|     header = parse_line(header_line)
- 151| cleaned_lines = []
- 152| for line in body.splitlines():
- 153|     s = line.strip()
- 154|     if not s:
- 155|         continue
- 156|     if s.startswith("@") or s.startswith("//"):
- 157|         continue
- 158|     if s.startswith("#"):
- 159|         s = s[1:].lstrip()
- 160|     cleaned_lines.append(s)
- 161| df = pd.read_csv(
- 162|     io.StringIO("\n".join(cleaned_lines)),
- 163|     delim_whitespace=True,
- 164|     quotechar="'",
- 165|     header=None,
- 166|     names=header,
- 167|     dtype=str,
- 168|     on_bad_lines="skip",
- 169|     keep_default_na=False,
- 170|     na_filter=False,
- 171|     skipinitialspace=True,)
- 172| 落地结果是脚本可以稳定解析 11 张表并按需预览数据，同时支持选择表导出 CSV 或按表导出 JSON，为后续构网与绘图提供了可靠的数据核验入口。
- 173| 3.2 EFile 关键维度统计与规模诊断
- 174| 本项工作目标是让解析脚本在读表之外输出业务侧最关心的规模指标，便于快速判断 EFile 是否属于单站单源单馈线，开关数量是否异常，BV 标识是否一致等。统计内容覆盖 dms_def_bulk，dms_def_source，dms_def_feeder 的行数，用于判断站端对象数量。统计 BV_ID 在所有表中的去重数量，用于判断数据是否跨馈线或跨电压层级混杂。统计 QS 与 CB 表的开关行数，并输出总开关数，作为构网规模与绘图复杂度的预估指标。
- 175| 实现方式是在 tables 字典中统一扫描包含 BV_ID 列的表，汇总去重，不依赖单表假设。行数统计则通过表名直接取 DataFrame 长度。最终形成统一的 metrics 输出段。
- 176| 关键代码如下。
- 177| def _distinct_bv_ids(tables):
- 178|     bv_set = set()
- 179|     for name, info in tables.items():
- 180|         df = info.get("df")
- 181|         if not isinstance(df, pd.DataFrame) or df.empty:
- 182|             continue
- 183|         if "BV_ID" not in df.columns:
- 184|             continue
- 185|         for v in df["BV_ID"].astype(str).tolist():
- 186|             v = (v or "").strip()
- 187|             if v and v.lower() not in ("none", "null"):
- 188|                 bv_set.add(v)
- 189|     return bv_set
- 190| 产出结果可以清晰打印 bulk，source，feeder 的行数与 BV_ID 去重数量，同时打印 QS 与 CB 的数量，为后续判断是否需要做简化构网提供了事实依据。
- 191| 3.3 开关名称特征统计与线路类设备识别
- 192| 本项工作目标是对 dms_def_qs 与 dms_def_cb 的 NAME 字段做规则识别，统计包含塔，杆，井号，Txx，RD，跌落式等特征的数量，辅助判断馈线图上线路类开关的占比。该统计既用于周报汇总，也用于后续简化绘图时筛选更关键的口开关。
- 193| 实现思路是对 NAME 做字符串归一化后进行多规则匹配，同时输出分规则命中数与总命中数。规则中 Txx 使用正则匹配，覆盖 T01 这类常见格式。其余规则用包含判断即可。统计时分别对 QS 与 CB 输出，最后输出合计值。
- 194| 关键代码节选如下。
- 195| def _count_name_flags(df: pd.DataFrame) -> Dict[str, int]:
- 196|     if df is None or df.empty or "NAME" not in df.columns:
- 197|         return {"total": 0, "塔": 0, "杆": 0, "#": 0, "Txx": 0, "RD": 0, "跌落式": 0}
- 198|     names = df["NAME"].astype(str).fillna("").tolist()
- 199|     out = {"total": 0, "塔": 0, "杆": 0, "#": 0, "Txx": 0, "RD": 0, "跌落式": 0}
- 200|     txx = re.compile(r"T\d{2}", flags=re.IGNORECASE)
- 201|     for n in names:
- 202|         s = n.strip()
- 203|         hit = False
- 204|         if "塔" in s:
- 205|             out["塔"] += 1
- 206|             hit = True
- 207|         if "杆" in s:
- 208|             out["杆"] += 1
- 209|             hit = True
- 210|         if "#" in s:
- 211|             out["#"] += 1
- 212|             hit = True
- 213|         if txx.search(s):
- 214|             out["Txx"] += 1
- 215|             hit = True
- 216|         if "RD" in s.upper():
- 217|             out["RD"] += 1
- 218|             hit = True
- 219|         if "跌落式" in s:
- 220|             out["跌落式"] += 1
- 221|             hit = True
- 222|         if hit:
- 223|             out["total"] += 1
- 224|     return out
- 225| 本项工作的成果是脚本可以直接输出 QS 与 CB 的线路类命中情况，并带出每条规则的命中明细，为后续构网简化的规则选择提供数据依据。
- 226| 3.4 绘图入口改造与馈线构网类引入
- 227| 本项工作目标是将绘图从站内单线图模式切换为馈线图模式。原 Demo 通过 EFileNetworkBuilder 构造网络并调用 SingleLineDiagram.draw 输出 SVG。该路径更适合站内电压层级结构，直接套用到馈线数据会导致线段与节点爆炸，最终表现为图形空白或布局退化。
- 228| 实现思路是新增 EFileFeederNetworkBuilder 类，用于以馈线为中心构建 IIDM 网络。Demo 修改为直接调用新 builder 的 build 方法，并从 BuildResult 中选择默认的 VoltageLevel id。绘图仍沿用 SingleLineDiagram.draw，保证工具链一致，方便比对与回归。
- 229| 关键代码节选如下。
- 230| EFileFeederNetworkBuilder.BuildResult result = EFileFeederNetworkBuilder.build(efilePath);
- 231| String voltageLevelId = args.length >= 2 ? args[1] : result.pickDefaultVoltageLevelId();
- 232| SingleLineDiagram.draw(result.getNetwork(), voltageLevelId, svgPath, sldParameters);
- 233| 最终产出是 Demo 可以基于新构网类绘制 feeder 视角的 SVG，同时支持命令行指定输出路径与电压等级。
- 234| 3.5 Java 编译报错处理与旧构网类保留策略
- 235| 本项工作处理了新增构网类后的编译报错。报错内容指向公共类名与文件名不一致，这属于 Java 语言层面的强约束。处理方式是将 EFileFeederNetworkBuilder 作为公共类放在同名文件中，同时保持 package 路径一致。原先的 EFileNetworkBuilder 仍保留，因为两者面向不同视角。旧类用于站图或单线图场景，新类用于馈线图场景。保留旧类可以避免影响既有测试与使用入口，也便于后续对两种建模结果做对照验证。
- 236| 成果是工程恢复正常编译，且代码结构更加清晰，Demo 可以按需切换构网器。
- 237| 3.6 构网校验异常定位与馈线稳定化
- 238| 本项工作解决了构网过程中出现的拓扑校验异常。异常信息提示线路设备已连接到电压等级的某个节点，属于拓扑模型层面的冲突。该类问题通常来自两个原因。一是以 NODE_BREAKER 方式建模但复用 BUS_BREAKER 的接线方式。二是 bus 或 busbar 在内部节点映射上发生了重复占用。
- 239| 处理思路是强制使用 BUS_BREAKER 拓扑，并始终通过 BusBreakerView 创建 bus 与开关，同时线路连接使用 bus 与 connectableBus 的方式，避免 node 级别的重复连接。构网代码中也增加了拓扑类型检查，确保 HV 与 LV 电压等级确实处于 BUS_BREAKER。该检查用于尽早暴露依赖版本或调用链造成的拓扑类型漂移。
- 240| 关键代码节选如下。
- 241| f.hvVl = sub.newVoltageLevel()
- 242|     .setId(hvVlId)
- 243|     .setNominalV(f.hvNominalKv)
- 244|     .setTopologyKind(TopologyKind.BUS_BREAKER)
- 245|     .add();
- 246| if (f.hvVl.getTopologyKind() != TopologyKind.BUS_BREAKER) {
- 247|     throw new IllegalStateException("HV VoltageLevel is not BUS_BREAKER: " + f.hvVl.getId());}
- 248| 通过该修正构网稳定性明显提升，后续绘图问题从构网异常转为布局复杂度问题，排障路径更加清晰。
- 249| 3.7 布局退化问题处理与馈线图简化建模落地
- 250| 本项工作针对绘图出现大量线段后布局退化的问题做了结构性改造。全量 lnseg 加全量开关会形成高边数网络，其中存在大量环与网状结构。SLD 的布局算法为了避免交叉会不断外扩，最终表现为矩形层层套娃，画布被无限拉大且可读性极差。这不是数据错误，而是建模粒度与布局能力不匹配。
- 251| 解决策略是引入馈线图常用的简化表达。先在每个 BV 内从图结构中选一个母线节点，规则采用节点度最大。再以母线为中心识别出线。具体做法是从可通行图中移除母线节点，在剩余图上计算连通分量，每个分量视为一条出线。每条出线只保留母线口最关键的第一只开关，并将支路内部设备汇聚挂接到出线末端。设备只保留开关，负荷与主变。主变按 MVA 取 TopN，确保核心资产优先展示。对出线条数设置上限，超出的支路合并为 OTHERS，防止图再次膨胀。
- 252| 核心代码节选如下，展示了母线选择与支路识别的关键路径。
- 253| private String pickBusbarNode(BvCtx bv) {
- 254|     String best = null;
- 255|     int bestDeg = -1;
- 256|     for (Map.Entry<String, Integer> e : bv.degree.entrySet()) {
- 257|         if (e.getValue() > bestDeg) {
- 258|             bestDeg = e.getValue();
- 259|             best = e.getKey();
- 260|         } } return best;}
- 261| private List<Branch> buildBranches(BvCtx bv, Set<String> mainTrIds) {
- 262|     String busbar = bv.busbarNode;
- 263|     Set<String> visited = new HashSet<>();
- 264|     List<Set<String>> comps = new ArrayList<>();
- 265|     for (String node : bv.adjTrav.keySet()) {
- 266|         if (node.equals(busbar) || visited.contains(node)) continue;
- 267|         Set<String> comp = new LinkedHashSet<>();
- 268|         Deque<String> dq = new ArrayDeque<>();
- 269|         dq.add(node);
- 270|         visited.add(node);
- 271|         while (!dq.isEmpty()) {
- 272|             String x = dq.poll();
- 273|             if (x.equals(busbar)) continue;
- 274|             comp.add(x);
- 275|             for (Edge ed : bv.adjTrav.getOrDefault(x, List.of())) {
- 276|                 String y = ed.other(x);
- 277|                 if (y == null || y.equals(busbar) || !visited.add(y)) continue;
- 278|                 dq.add(y);  }}
- 279|         if (!comp.isEmpty()) comps.add(comp); }
- 280|     // 后续为每个 comp 找母线边界边并构成 Branch}
- 281| 绘制时每条出线使用一条简化线路连接母线与出线端点。若母线与该支路之间存在开关，优先绘制该开关并保留开合状态。负荷与主变按支路节点集合筛选后挂接到出线端点。该模型显著减少了边数量与环结构，SLD 布局可控，输出图可读性大幅提升。
- 282| 最终成果是形成一套可重复的馈线图构网方案，能在不修改绘图工具链的前提下把复杂馈线数据压缩为工程上可读的图形表达，同时保留开关状态与关键设备信息，便于运维与数据核验。
- 283| 3.8 小结本周完成了 EFile 解析与统计能力的完善，并将绘图从站内单线图视角迁移到馈线视角。解析侧实现了稳定的表段解析与导出能力，并补齐了 BV 去重与开关名称特征统计。绘图侧完成了新构网类的引入与 Demo 改造，解决了编译与拓扑校验问题，并针对布局算法在大规模边集下的退化现象实现了按 BV 选母线并生成少量出线的简化建模，输出图形从不可读变为可用。
- 284| 如果你希望下周继续把图更接近现场馈线图，可以在当前简化模型上继续增强两点。一是每条出线再向下识别一只距离母线最近的第二开关，形成口开关与线路开关的双层结构。二是将负荷按台区或命名规则做聚合，避免末端设备过多造成局部拥挤。这样可以在不增加太多边的情况下进一步提升工程表达力。
+   2| 姓名：张三
+   3| 日期：2026.1.1
+   4| 目  录
+   5| 1 工作概述
+   6| 1.1 本地知识服务联调
+   7| 1.2 示例数据解析与成图
+   8| 2本地知识服务联调详细内容
+   9| 2.1 知识服务编排稳定化与一键启停
+  10| 2.2 定位并解决检索组件反复退出与端口不可用问题
+  11| 2.3 完成鉴权连通与依赖健康检查闭环
+  12| 2.4 梳理对话界面接入方案并修复接口路径配置错误
+  13| 3示例数据解析与成图详细内容
+  14| 3.1 独立解析脚本建设
+  15| 3.2 构网校验异常定位与布局简化落地
+  16| 工作周报
+  17| 1 工作概述
+  18| 1.1 本地知识服务联调
+  19| 本周围绕本地知识服务的可用性保障开展工作。目标是把示例文档稳定解析入库，完成检索增强问答闭环，并为后续在统一对话界面使用本地模型与知识库能力打通路径。整体以容器编排为核心，重点解决检索组件异常退出导致的全链路不可用问题，同时完成鉴权连通、模型准备与解析异常治理，最终实现知识库解析与问答稳定可用。
+  20| 统一容器编排结构并规范启动与停机方式
+  21| 定位并解决检索组件反复退出与端口不可用问题
+  22| 完成鉴权连通与依赖健康检查闭环
+  23| 准备本地推理与向量模型并完成服务可达性验证
+  24| 处理文档解析阶段的嵌入对象异常并确保知识库可用
+  25| 梳理对话界面接入方案并修复接口路径配置错误
+  26| 1.2 示例数据解析与成图
+  27| 本周围绕示例数据解析与成图两条主线推进工作。一方面完成了独立解析脚本，补齐了表结构解析与关键维度统计。另一方面改造绘图入口，解决编译与拓扑校验问题，并针对布局在边数量过大时出现的退化现象，落地了简化建模方案，最终得到可用视图。
+  28| 完成独立解析脚本并输出全表预览
+  29| 新增维度统计能力，覆盖规模指标与标识去重
+  30| 将绘图入口切换为新构网路径，完成 Demo 改造
+  31| 处理编译报错，明确旧构网类保留策略
+  32| 定位构网校验异常与绘图空白问题
+  33| 针对边过多导致的布局退化，落地简化构网
+  34| 2本地知识服务联调详细内容
+  35| 2.1  知识服务编排稳定化与一键启停
+  36| 要实现的功能：需要让相关服务能够一键启动与停止，并保证每次变更配置后能稳定生效。目标是减少因为工作目录不同或编排文件加载不一致导致的运行偏差。
+  37| 思路与实现：本次部署的编排采用主文件引用基础文件的方式组织。主文件负责业务服务与本地覆盖挂载，基础文件负责基础组件与网络卷配置。为避免在错误目录执行导致找不到配置文件，统一使用显式指定文件的方式执行。
+  38| 关键命令与代码如下。
+  39| cd ~/projects/knowledge-stack/docker
+  40| docker compose -f docker-compose.yml up -d
+  41| docker compose -f docker-compose.yml down
+  42| docker compose -f docker-compose.yml ps
+  43| 遇到的困难与解决：执行 docker compose down 时出现 no configuration file provided，原因是当前目录不包含编排文件。通过统一进入项目 docker 目录或使用 -f 指定配置文件解决。在修改基础文件时出现 validating additional properties not allowed，原因是顶层结构不符合规范，常见诱因是缩进错误或缺失 services 顶层键。通过恢复标准结构与缩进，验证 docker compose config 通过后再执行启动。
+  44| 成果：编排方式稳定下来。启动停机命令统一。配置变更可验证，避免了环境不一致导致的排障干扰。
+  45| 2.2  定位并解决检索组件反复退出与端口不可用问题
+  46| 要实现的功能：知识服务依赖检索组件作为文档存储与检索后端。检索组件需要稳定运行并对业务容器内可访问，否则启动阶段会因依赖不健康导致 Web 服务不可用。
+  47| 思路与实现：先从现象入手确认故障形态。出现过以下典型现象：检索容器持续重启，curl 访问端口连接被拒绝或连接被重置。日志中明确出现 exited unexpectedly with exit code 137。容器检查项显示 OOMKilled 为 true。随后从资源侧验证限制来源，发现容器引擎可用总内存受限，检索进程在启动过程中容易被 OOM 直接杀死。
+  48| 关键命令与代码如下。
+  49| docker info | grep -i "Total Memory"
+  50| docker inspect -f 'oom={{.State.OOMKilled}} exit={{.State.ExitCode}}' demo-search-1
+  51| services:
+  52|   search01:
+  53|     environment:
+  54|       - SEARCH_JAVA_OPTS=-Xms2g -Xmx2g
+  55|     mem_limit: 6g
+  56| 遇到的困难与解决：问题的核心矛盾是检索组件的堆内存与进程总内存使用高于容器引擎可用内存。即使设置了较大的 mem_limit，引擎整体内存不够时依然会触发 OOM。解决策略是先以现有内存上限为约束，降低堆内存并控制进程总内存，让服务先稳定跑起来，再根据环境能力逐步调大。
+  57| 成果：检索组件从高频重启恢复为健康运行状态。健康检查可稳定通过。知识服务启动阶段不再因检索组件不可达而失败。
+  58| 2.3  完成鉴权连通与依赖健康检查闭环
+  59| 要实现的功能：需要确保容器内访问与主机侧映射访问两条链路都可用，便于验证与排障。
+  60| 思路与实现：本环境启用了安全机制，未提供凭据时返回 401 属于正常行为。先在容器内验证联通性，再在主机侧验证端口映射与鉴权。
+  61| 关键命令与代码如下。
+  62| docker exec -it demo-app-1 sh -lc "curl -s -o /dev/null -w '%{http_code}\n' http://search01:9200"
+  63| curl -u demo_user:*** http://localhost:9200/
+  64| 遇到的困难与解决：曾出现 curl 连接被重置。结合当时编排状态显示检索组件处于 restarting 或 health starting，判断为服务还未稳定或正在被 OOM 杀死后重启。通过先解决 OOM 根因，再在容器健康后进行端口验证解决。
+  65| 成果：服务可达性与鉴权方式明确。依赖健康检查形成闭环，排障路径可重复执行。
+  66| 2.4  梳理对话界面接入方案并修复接口路径配置错误
+  67| 要实现的功能：希望在统一对话界面中使用本地模型进行对话，并进一步接入本地知识库能力。需要先把模型侧调用跑通，再规划知识库接入路径。
+  68| 思路与实现：将提供方选择为本地推理服务，Base URL 配置为宿主可达地址且不附带错误的兼容路径前缀。完成配置后进行连接测试，确保不再出现 404 page not found。
+  69| 关键命令与代码如下。
+  70| curl -s http://host.docker.internal:11434/api/tags
+  71| 遇到的困难与解决：出现 connection error 并提示 404 page not found。通过对比接口路径与服务实际行为，确认是 Base URL 路径选择错误导致。改为原生入口后解决。
+  72| 成果：本地模型接入问题定位完成。模型配置方式明确。知识库接入路径形成方案，具备后续落地条件。
+  73| 2.5 关键配置与命令节选
+  74| 检索组件对外验证
+  75| curl -u demo_user:*** http://localhost:9200/
+  76| 编排启停统一入口
+  77| docker compose -f docker-compose.yml up -d
+  78| docker compose -f docker-compose.yml down
+  79| docker compose -f docker-compose.yml ps
+  80| docker compose -f docker-compose.yml config
+  81| 2.6 总结
+  82| 本周完成了从基础组件稳定性到应用层问答闭环的关键打通。检索组件的 OOM 与端口不可用问题被定位并解决，鉴权访问与健康检查形成闭环。知识库解析与问答恢复稳定。对话界面侧完成了本地模型接入的配置纠错，为下一步使用知识库能力做好准备。
+  83| 3示例数据解析与成图详细内容
+  84| 3.1  独立解析脚本建设
+  85| 要实现的功能：建立一套不依赖现有工程环境的解析工具，用于快速定位数据问题与统计规模。文件内部以类似标签的结构组织表段，脚本需要兼容字段分隔与编码差异。
+  86| 思路与实现：先将文件按字节读入，做一次轻量预处理，保证后续解析规则一致。随后扫描每个表段的开始标签与结束标签，抽取表名与属性串，并将数据行整理成纯文本缓冲区交给表格库读取。
+  87| 关键命令与代码如下。
+  88| def parse_line(line: str) -> list[str]:
+  89|     line = line.strip()
+  90|     pattern = r"'([^']*)'|([^' \t]+)"
+  91|     elements = []
+  92|     for match in re.finditer(pattern, line):
+  93|         if match.group(1) is not None:
+  94|             elements.append(match.group(1).strip())
+  95|         elif match.group(2) is not None:
+  96|             elements.append(match.group(2).strip())
+  97|     return elements
+  98| 遇到的困难与解决：部分文件字段既可能用空格分隔，也可能出现带空格的引号字段。通过统一解析规则与容错读取参数解决，避免误伤真实数据。
+  99| 成果：脚本可以稳定解析示例表并按需预览数据，同时支持导出 CSV 或 JSON，为后续构网与绘图提供了可靠的数据核验入口。
+ 100| 3.2  构网校验异常定位与布局简化落地
+ 101| 要实现的功能：解决构网过程中的拓扑校验异常，并针对边数量过大导致的布局退化做结构性改造，输出可读图形。
+ 102| 思路与实现：强制使用稳定拓扑类型建模，并增加拓扑类型检查以尽早暴露漂移。对布局退化引入简化表达：先选中心节点，再识别出线，限制出线条数，超出部分合并展示。
+ 103| 关键命令与代码如下。
+ 104| vl = sub.newVoltageLevel()
+ 105|     .setId(vlId)
+ 106|     .setTopologyKind(TopologyKind.BUS_BREAKER)
+ 107|     .add();
+ 108| if (vl.getTopologyKind() != TopologyKind.BUS_BREAKER) {
+ 109|     throw new IllegalStateException("unexpected topology: " + vl.getId());
+ 110| }
+ 111| 遇到的困难与解决：异常信息提示设备连接冲突，通常来自拓扑类型混用或内部节点映射重复占用。全量边集还会形成高边数网络，布局算法不断外扩导致可读性极差。这不是数据错误，而是建模粒度与布局能力不匹配。
+ 112| 成果：构网稳定性明显提升，输出图从不可读变为可用，同时保留关键设备信息，便于核验。
+ 113| 3.3 总结
+ 114| 本周完成了示例数据解析与成图能力的完善。解析侧实现了稳定的表段解析与导出能力。绘图侧完成了新构网路径改造，解决了编译与拓扑校验问题，并针对大规模边集下的布局退化实现了简化建模，输出图形从不可读变为可用。

@@ -4,9 +4,9 @@ description: >-
   Collects this month's AI chat transcripts from Cursor, Codex, Claude Code and
   similar tools, asks the user which major titles and core points to include,
   then generates a high-quality Chinese weekly/monthly work report DOCX matching
-  the 梁嘉滨样例格式. Must ASK before drafting. Use when the user asks for 周报,
-  月报, AI工作汇报, 根据聊天记录生成报告, Cursor/Codex 对话汇总, or sample
-  weekly-report style.
+  the anonymized sample format. Must ASK for author name (fallback 张三) and
+  section selection before drafting. Use when the user asks for 周报, 月报,
+  AI工作汇报, 根据聊天记录生成报告, Cursor/Codex 对话汇总, or sample weekly-report style.
 ---
 
 # AI 月报 / 周报生成
@@ -111,7 +111,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.cursor\skills\ai-mon
 
 向用户发出「选题确认」（优先 AskQuestion；否则用编号清单让用户勾选）。三层缺一不可：
 
-1. **大标题（主题章）** — 如「本地知识库搭建」「EFile 自动成图」
+1. **大标题（主题章）** — 如「本地知识服务联调」「示例数据解析与成图」
 2. **核心点（详述小节）** — `2.1 / 2.2…`；标明建议保留 / 可选 / 建议丢弃
 3. **结构配件** — 工作概述、关键命令节选、章末总结、运行截图、下周计划
 

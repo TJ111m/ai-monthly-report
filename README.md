@@ -64,7 +64,7 @@ reports/
 | 出稿 | `scripts/build_report.ps1`（OpenXML，无需 Word/Python）或 `build_report.py` |
 
 质量标准见 [QUALITY_BAR.md](QUALITY_BAR.md)，结构见 [REPORT_FORMAT.md](REPORT_FORMAT.md)。  
-样例周报：`assets/reference-sample.docx`。
+脱敏样例周报：`assets/reference-sample.docx`（虚构内容，仅示范文风与结构）。
 
 ## 手动跑脚本（可选）
 
@@ -123,7 +123,7 @@ ai-monthly-report/
 
 - 对话采集默认只读本机 Cursor / Codex / Claude 本地文件，**不会自动上传聊天内容到本仓库**。
 - 生成报告前请自行检查 outline / docx，避免把密码、内网地址、未公开业务细节写进要外发的文档。
-- `assets/reference-sample.docx` 为格式样例；若含个人敏感信息，公开仓库前请自行替换或删除。
+- `assets/reference-sample.*` 已脱敏为虚构示例；请勿把真实周报原文提交回本仓库。
 
 ## License
 
